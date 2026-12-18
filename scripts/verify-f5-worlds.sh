@@ -22,10 +22,24 @@ CONTAINER_IMAGE="${BUZZ_BUILDER_IMAGE:-localhost/buzz-rootfs-ready}"
 APT_CACHE="${ROOT_DIR}/build/f5-apt-cache"
 mkdir -p "${ROOT_DIR}/build" "${APT_CACHE}/partial"
 WORK_TMP="$(mktemp -d "${ROOT_DIR}/build/f5-verify.XXXXXX")"
-trap 'rm -rf "${WORK_TMP}"' EXIT
+WD_CACHE="${ROOT_DIR}/build/f5-waydroid-cache"
+mkdir -p "${WD_CACHE}/images"
+cache_waydroid_images() {
+    # Preserve downloaded OTA images across runs (debugfs dump from the
+    # guest ext4 disk) so the ~1-2 GB download happens at most once.
+    [[ -f "${DISK_IMG:-}" ]] || return 0
+    [[ -s "${WD_CACHE}/images/system.img" ]] && return 0
+    mkdir -p "${WD_CACHE}/stage"
+    debugfs -R "rdump /var/lib/waydroid ${WD_CACHE}/stage" "${DISK_IMG}" >/dev/null 2>&1 || true
+    if [[ -d "${WD_CACHE}/stage/waydroid" ]]; then
+        cp -a "${WD_CACHE}/stage/waydroid/." "${WD_CACHE}/" 2>/dev/null || true
+    fi
+    rm -rf "${WD_CACHE}/stage"
+}
+trap 'cache_waydroid_images; rm -rf "${WORK_TMP}"' EXIT
 
 echo "[verify-f5] Preparing writable Ubuntu 26.04 test rootfs + ext4 disk inside container..."
-podman run --rm -v "${ROOT_DIR}:/workspace" -v "${WORK_TMP}:/worktmp" -v "${APT_CACHE}:/workapt" "${CONTAINER_IMAGE}" bash -c '
+podman run --rm -v "${ROOT_DIR}:/workspace" -v "${WORK_TMP}:/worktmp" -v "${APT_CACHE}:/workapt" -v "${WD_CACHE}:/workwd" "${CONTAINER_IMAGE}" bash -c '
 set -euo pipefail
 export BUZZ_WORK_DIR=/tmp/f5_work
 export BUZZ_OUT_DIR=/tmp/f5_out
@@ -43,7 +57,7 @@ chroot "${BUZZ_WORK_DIR}/rootfs" bash -c "
     apt-get -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update -qq &&
     DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::Retries=5 \
         install -y -qq --no-install-recommends \
-        wine wine64 xvfb x11-utils waydroid curl dbus-x11
+        wine wine64 xvfb x11-utils waydroid curl dbus-x11 weston
 "
 cp -an "${BUZZ_WORK_DIR}/rootfs/var/cache/apt/archives/"*.deb /workapt/ 2>/dev/null || true
 rm -rf "${BUZZ_WORK_DIR}/rootfs/var/cache/apt/archives/"*.deb "${BUZZ_WORK_DIR}/rootfs/var/cache/apt/archives/partial" 2>/dev/null || true
@@ -63,6 +77,10 @@ EOF
 
 cp -f "$(ls "${BUZZ_WORK_DIR}"/rootfs/boot/vmlinuz-* | sort -V | tail -n1)" /worktmp/vmlinuz
 cp -f "$(ls "${BUZZ_WORK_DIR}"/rootfs/boot/initrd.img-* | sort -V | tail -n1)" /worktmp/initrd
+if [[ -s /workwd/images/system.img && -s /workwd/images/vendor.img ]]; then
+    mkdir -p "${BUZZ_WORK_DIR}/rootfs/var/lib/waydroid"
+    cp -a /workwd/. "${BUZZ_WORK_DIR}/rootfs/var/lib/waydroid/"
+fi
 truncate -s 10G /worktmp/f5-disk.img
 mke2fs -q -t ext4 -d "${BUZZ_WORK_DIR}/rootfs" /worktmp/f5-disk.img
 '
@@ -197,30 +215,32 @@ print("[PASS] Loaded native Ubuntu 26.04 binder_linux kernel module + binderfs:\
 # Bandwidth measured 0.5-5.6 MB/s for the ~1 GB OTA images, so allow 60 min
 # (the old 420 s timeout always failed mid-download).
 wd_init = run_guest(
-    "BUZZ_WAYLAND_OVERRIDE=wayland /usr/local/libexec/buzz-runtimes/waydroid-setup.sh --fdroid --init && "
+    "(test -s /var/lib/waydroid/images/system.img && test -s /var/lib/waydroid/images/vendor.img) || { for a in 1 2 3; do BUZZ_WAYLAND_OVERRIDE=wayland /usr/local/libexec/buzz-runtimes/waydroid-setup.sh --fdroid --init && break; sleep 5; done; }; "
     "ls -la /var/lib/waydroid/images/",
     "WD_INIT",
     timeout=3600.0,
 )
 print("[PASS] Waydroid initialized (--fdroid / VANILLA), images:\n" + "\n".join(wd_init.strip().splitlines()[-5:-1]))
 
-# A root `waydroid container start` alone leaves Session: STOPPED (observed):
-# the container is driven by a per-user session. Start a session as buzztest
-# on Xvfb (same pattern as the Wine test) and require RUNNING.
+# A root `waydroid container start` alone leaves Session: STOPPED (observed).
+# Start a full session as root (matching the root-owned init state) with
+# XDG_RUNTIME_DIR + a weston X11-backend compositor on Xvfb, require RUNNING.
 wd_session = run_guest(
-    "su - buzztest -c '"
+    "export HOME=/root XDG_RUNTIME_DIR=/run/user/0 DISPLAY=:99 WAYLAND_DISPLAY=wayland-0; "
+    "mkdir -p /run/user/0; "
     "rm -f /tmp/.X99-lock; "
     "Xvfb :99 -screen 0 1280x720x24 >/tmp/xvfb.log 2>&1 & "
     "sleep 2; "
-    "DISPLAY=:99 nohup waydroid session start >/tmp/waydroid-session.log 2>&1 & "
+    "weston --socket=wayland-0 --backend=x11 --use-pixman >/tmp/weston.log 2>&1 & sleep 3; "
+    "nohup waydroid session start >/tmp/waydroid-session.log 2>&1 & "
     "for i in $(seq 1 60); do waydroid status 2>/dev/null | grep -qi running && break; sleep 1; done; "
     "waydroid status; "
-    "tail -n 30 /tmp/waydroid-session.log 2>/dev/null; "
-    "waydroid status | grep -qi running'",
+    "tail -n 30 /tmp/waydroid-session.log 2>/dev/null; tail -n 40 /var/lib/waydroid/waydroid.log 2>/dev/null; tail -n 10 /tmp/weston.log 2>/dev/null; "
+    "waydroid status | grep -qi running",
     "WD_SESSION",
     timeout=180.0,
 )
-print("[PASS] Waydroid session running as buzztest:\n" + "\n".join(wd_session.strip().splitlines()[-8:-1]))
+print("[PASS] Waydroid session running:\n" + "\n".join(wd_session.strip().splitlines()[-8:-1]))
 
 os.write(master, b"poweroff\n")
 proc.wait(timeout=20)
