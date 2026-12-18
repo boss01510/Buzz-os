@@ -48,6 +48,21 @@ Every mechanism is tested continuously by the `release-gate` harness (`tests/dri
 | Local catalog search (`PERF-SEARCH`) | `< 1 s` | `50,000`-entry search offline on device; `500`-iteration TUF/D-Bus fuzz (`crashes=0`) |
 | Wine GUI domain (`verify-f5-worlds.sh`) | Isolated Xvfb | `"Untitled - Notepad"` mapped in `bwrap` (`2048 MB` VM); `--unshare-net` blocked egress |
 
+## See it
+
+Real screenshots captured from `buzz-os-26.04-fortress-amd64.iso` booting under QEMU/KVM OVMF (`2048 MB` RAM):
+
+### Boot & live Plasma Wayland session (`BreezeLight`)
+
+![GRUB verified boot entry](docs/screenshots/01-grub-boot-menu.png)
+![Buzz OS Fortress desktop with white BreezeLight panel](docs/screenshots/02-plasma-desktop.png)
+![Buzz OS Live Application Launcher in BreezeLight](docs/screenshots/03-plasma-launcher.png)
+![Buzz OS Fortress Konsole running buzz system status and buzz compat](docs/screenshots/04-fortress-console.png)
+
+### Installer
+
+![Buzz OS Fortress Edition installer](docs/screenshots/02-installer-welcome.png)
+
 ## Architecture
 
 ```

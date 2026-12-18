@@ -231,11 +231,13 @@ wd_session = run_guest(
     "rm -f /tmp/.X99-lock; "
     "Xvfb :99 -screen 0 1280x720x24 >/tmp/xvfb.log 2>&1 & "
     "sleep 2; "
+    "apparmor_parser -rWT /etc/apparmor.d/lxc-waydroid /etc/apparmor.d/lxc-containers 2>/dev/null || true; sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 || true; "
+    "modprobe bridge loop binder_linux 2>/dev/null || true; mkdir -p /run/user/0/pulse /root/.local/share/waydroid/data; touch /run/user/0/pulse/native; "
     "weston --socket=wayland-0 --backend=x11 --use-pixman >/tmp/weston.log 2>&1 & sleep 3; "
     "nohup waydroid session start >/tmp/waydroid-session.log 2>&1 & "
     "for i in $(seq 1 60); do waydroid status 2>/dev/null | grep -qi running && break; sleep 1; done; "
     "waydroid status; "
-    "tail -n 30 /tmp/waydroid-session.log 2>/dev/null; tail -n 40 /var/lib/waydroid/waydroid.log 2>/dev/null; tail -n 10 /tmp/weston.log 2>/dev/null; "
+    "grep -iE 'error|fail|denied|apparmor|cannot|mount' /var/lib/waydroid/waydroid.log 2>/dev/null | head -10; "
     "waydroid status | grep -qi running",
     "WD_SESSION",
     timeout=180.0,
