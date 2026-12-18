@@ -19,50 +19,46 @@
     </pattern>
   </defs>
 
-  <!-- Canvas -->
   <rect width="1200" height="320" rx="16" fill="url(#bg)"/>
   <rect width="1200" height="320" rx="16" fill="url(#hex)" opacity="0.55"/>
   <rect x="1" y="1" width="1198" height="318" rx="15" fill="none" stroke="#2E333D" stroke-width="1.5"/>
-
-  <!-- Top accent hairline -->
   <rect x="80" y="22" width="1040" height="2" fill="url(#aura)"/>
 
   <!-- Hexagonal Fortress Shield Emblem -->
   <g transform="translate(88, 64)">
     <polygon points="92,4 172,48 172,140 92,184 12,140 12,48" fill="#1D2026" stroke="url(#amber)" stroke-width="3.5"/>
     <polygon points="92,20 156,56 156,132 92,168 28,132 28,56" fill="#14161B" stroke="#717782" stroke-width="1.2" stroke-dasharray="4 4"/>
-    <!-- Stylized Honeycomb + Lock Bolt -->
     <polygon points="92,42 126,62 126,102 92,122 58,102 58,62" fill="url(#amber)" opacity="0.16" stroke="#FFB300" stroke-width="2"/>
     <path d="M98,54 L76,92 L92,92 L86,134 L112,88 L95,88 Z" fill="url(#amber)"/>
   </g>
 
-  <!-- Title & Tagline -->
+  <!-- Title & Plain-Language Tagline -->
   <g transform="translate(302, 108)">
-    <text x="0" y="0" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" letter-spacing="3.5" fill="#FFB300">IMMUTABLE LINUX DESKTOP  //  PHASE F0–F8</text>
+    <text x="0" y="0" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" letter-spacing="3.5" fill="#FFB300">SECURE · PRIVATE · LIGHTWEIGHT LINUX DESKTOP</text>
     <text x="0" y="54" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="52" font-weight="800" letter-spacing="-0.5" fill="#E8E6E1">BUZZ OS <tspan fill="url(#amber)">FORTRESS</tspan></text>
-    <text x="0" y="92" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="19" fill="#9A9994">Verified A/B EROFS + dm-verity root · TPM2 LUKS2 state · Isolated Linux / Wine / Android / VM domains</text>
+    <text x="0" y="92" font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="19" fill="#9A9994">A tamper-proof desktop where every app lives in its own locked room — smooth on 2 GB RAM</text>
   </g>
 
   <!-- Feature Pills -->
-  <g transform="translate(302, 232)" font-family="'JetBrains Mono', 'Fira Code', monospace" font-size="12.5" font-weight="600">
-    <rect x="0" y="0" width="146" height="32" rx="16" fill="#262A32" stroke="#FFB300" stroke-width="1"/>
+  <g transform="translate(302, 232)" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="600">
+    <rect x="0" y="0" width="144" height="32" rx="16" fill="#262A32" stroke="#FFB300" stroke-width="1"/>
     <circle cx="16" cy="16" r="4" fill="#FFB300"/>
     <text x="28" y="20" fill="#E8E6E1">Ubuntu 26.04</text>
 
-    <rect x="158" y="0" width="154" height="32" rx="16" fill="#262A32" stroke="#81C995" stroke-width="1"/>
-    <circle cx="174" cy="16" r="4" fill="#81C995"/>
-    <text x="186" y="20" fill="#E8E6E1">dm-verity A/B</text>
+    <rect x="156" y="0" width="158" height="32" rx="16" fill="#262A32" stroke="#81C995" stroke-width="1"/>
+    <circle cx="172" cy="16" r="4" fill="#81C995"/>
+    <text x="184" y="20" fill="#E8E6E1">Tamper-Proof</text>
 
-    <rect x="324" y="0" width="158" height="32" rx="16" fill="#262A32" stroke="#717782" stroke-width="1"/>
-    <circle cx="340" cy="16" r="4" fill="#FFD54F"/>
-    <text x="352" y="20" fill="#E8E6E1">TPM2 4+7+14</text>
+    <rect x="326" y="0" width="174" height="32" rx="16" fill="#262A32" stroke="#717782" stroke-width="1"/>
+    <circle cx="342" cy="16" r="4" fill="#FFD54F"/>
+    <text x="354" y="20" fill="#E8E6E1">Hardware Lock</text>
 
-    <rect x="494" y="0" width="154" height="32" rx="16" fill="#262A32" stroke="#717782" stroke-width="1"/>
-    <circle cx="510" cy="16" r="4" fill="#81C995"/>
-    <text x="522" y="20" fill="#E8E6E1">TUF Ed25519</text>
+    <rect x="512" y="0" width="166" height="32" rx="16" fill="#262A32" stroke="#717782" stroke-width="1"/>
+    <circle cx="528" cy="16" r="4" fill="#81C995"/>
+    <text x="540" y="20" fill="#E8E6E1">Zero Tracking</text>
 
-    <rect x="660" y="0" width="158" height="32" rx="16" fill="#262A32" stroke="#F28B82" stroke-width="1"/>
-    <circle cx="676" cy="16" r="4" fill="#F28B82"/>
-    <text x="688" y="20" fill="#E8E6E1">2 GB Feather</text>
+    <rect x="690" y="0" width="156" height="32" rx="16" fill="#262A32" stroke="#F28B82" stroke-width="1"/>
+    <circle cx="706" cy="16" r="4" fill="#F28B82"/>
+    <text x="718" y="20" fill="#E8E6E1">2 GB RAM Floor</text>
   </g>
 </svg>

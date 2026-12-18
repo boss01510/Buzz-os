@@ -43,7 +43,7 @@ chroot "${BUZZ_WORK_DIR}/rootfs" bash -c "
     apt-get -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update -qq &&
     DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::Retries=5 \
         install -y -qq --no-install-recommends \
-        wine wine64 xvfb x11-utils waydroid curl
+        wine wine64 xvfb x11-utils waydroid curl dbus-x11
 "
 cp -an "${BUZZ_WORK_DIR}/rootfs/var/cache/apt/archives/"*.deb /workapt/ 2>/dev/null || true
 rm -rf "${BUZZ_WORK_DIR}/rootfs/var/cache/apt/archives/"*.deb "${BUZZ_WORK_DIR}/rootfs/var/cache/apt/archives/partial" 2>/dev/null || true
