@@ -24,5 +24,4 @@ make drill            # local Fortress drill simulator (F-CONTAIN, F-RAM, ...)
 The authoritative decision record is `docs/ADR-0001-phase-f0-decisions.md`.
 Build pins live in `config/os.env`; packages and allowlists live in
 `config/packages.list`.
-# buzz
-# buzz
+# Buzz-os
