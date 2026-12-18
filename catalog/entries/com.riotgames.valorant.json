@@ -1,0 +1,12 @@
+{
+  "app_id": "com.riotgames.valorant",
+  "name": "Valorant",
+  "summary": "Requires kernel-level Vanguard anti-cheat (unsupported under Linux/Wine/VM)",
+  "developer": "Riot Games",
+  "trust": "community",
+  "category": "Game",
+  "compatibility_tier": "Unsupported",
+  "runtimes": {
+    "vm": { "source": "installer", "ref_or_url": "https://example.org/valorant.exe", "min_ram_mb": 4096, "default_network": "none", "allowed_hosts": ["example.org"] }
+  }
+}

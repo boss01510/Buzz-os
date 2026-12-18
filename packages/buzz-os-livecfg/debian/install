@@ -1,0 +1,2 @@
+config/initramfs-tools/hooks/buzz-verity etc/initramfs-tools/hooks/
+config/initramfs-tools/scripts/local-top/buzz-verity-root etc/initramfs-tools/scripts/local-top/

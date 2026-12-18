@@ -1,0 +1,12 @@
+Source: buzz-os-runtime-setup
+Section: misc
+Priority: optional
+Maintainer: Buzz OS Project <maintainers@buzz-os.example>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+
+Package: buzz-os-runtime-setup
+Architecture: all
+Depends: bubblewrap, qemu-system-x86, curl, ${misc:Depends}
+Description: Wine/Proton, Waydroid, and Windows VM domain launchers and AppArmor profile
+ Installs hardened three-world runtime wrappers under /usr/local/libexec/buzz-runtimes.

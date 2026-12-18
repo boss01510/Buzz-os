@@ -1,0 +1,138 @@
+# Buzz OS Fortress Edition — Pinned Package & Allowlist Manifest (Rev 5)
+
+[base]
+systemd
+systemd-sysv
+systemd-oomd
+systemd-resolved
+casper
+initramfs-tools
+btrfs-progs
+snapper
+cryptsetup
+cryptsetup-initramfs
+lvm2
+systemd-zram-generator
+network-manager
+wpasupplicant
+iw
+rfkill
+nftables
+usbguard
+apparmor
+apparmor-utils
+bubblewrap
+restic
+sudo
+ca-certificates
+iputils-ping
+curl
+wget
+openssh-client
+# Ubuntu 26.04 uses polkitd (transitional policykit-1 removed in newer releases)
+polkitd
+dbus-user-session
+xdg-dbus-proxy
+xdg-desktop-portal
+xdg-utils
+mokutil
+tpm2-tools
+systemd-boot-efi
+systemd-boot-tools
+systemd-cryptsetup
+systemd-repart
+systemd-ukify
+shim-signed
+sbsigntool
+erofs-utils
+# buzzd serves org.buzzos.pkg over the system bus via Gio
+python3-gi
+gir1.2-glib-2.0
+
+[desktop-feather]
+# Core Plasma 6.6 Wayland session without Baloo/Akonadi/blur bloat.
+# F0 verify: exact package split on Kubuntu 26.04.
+plasma-desktop
+plasma-workspace
+kwin-wayland
+xwayland
+sddm
+sddm-theme-breeze
+konsole
+pipewire
+pipewire-alsa
+wireplumber
+bluez
+cups
+print-manager
+# Vulkan userspace for Plasma, Wine/DXVK and Waydroid GPU sharing
+mesa-vulkan-drivers
+flatpak
+kde-spectacle
+dolphin
+ark
+unzip
+kate
+okular
+calamares
+dosfstools
+efibootmgr
+grub-efi-amd64-bin
+grub-pc-bin
+plasma-nm
+plasma-pa
+powerdevil
+kscreen
+systemsettings
+xdg-desktop-portal-kde
+# Removed: plasma-discover-backend-flatpak (Buzz Store is the package frontend)
+
+[feather-excluded]
+# Explicitly excluded from 2 GB Feather profile
+baloo-kf6
+akonadi-server
+kdepim-runtime
+plasma-discover
+# Removed from base: unattended-upgrades
+# Rev 5 / FD11: base updates use image/sysupdate only; automatic APT upgrades
+# would write to the read-only verified root and bypass canary/A-B rollout.
+
+[desktop-fallback]
+# FD1: minimal Wayland session if Plasma misses the 2 GB memory gate.
+labwc
+
+[blocked-holds]
+# Decision D2: prevent snapd (and Ubuntu snap-stub firefox) from being pulled in silently
+snapd
+
+[setuid-allowlist]
+# Rev 4 §5.3 / Rev 5: any unlisted setuid binary is a Phase F8 release blocker.
+# F0/F8 verified on Ubuntu 26.04 resolute (/usr/bin/sudo -> /etc/alternatives/sudo -> sudo.ws).
+/usr/bin/sudo.ws
+/usr/bin/pkexec
+/usr/bin/passwd
+/usr/bin/su
+/usr/bin/chsh
+/usr/bin/chfn
+/usr/bin/newgrp
+/usr/bin/gpasswd
+/usr/bin/mount
+/usr/bin/umount
+/usr/bin/fusermount3
+/usr/lib/polkit-1/polkit-agent-helper-1
+/usr/lib/dbus-1.0/dbus-daemon-launch-helper
+# Only while unprivileged user namespaces are blocked; must stay AppArmor-confined.
+/usr/bin/bwrap
+
+[setgid-allowlist]
+# F8 verified on Ubuntu 26.04 resolute.
+/usr/sbin/unix_chkpwd
+/usr/sbin/pam_extrausers_chkpwd
+/usr/bin/chage
+/usr/bin/expiry
+/usr/bin/ssh-agent
+/usr/bin/wall
+/usr/bin/write
+
+[file-caps-allowlist]
+/usr/bin/ping cap_net_raw=ep

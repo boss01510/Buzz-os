@@ -1,0 +1,13 @@
+{
+  "app_id": "com.valvesoftware.steam",
+  "name": "Steam",
+  "summary": "Linux & Proton PC game launcher with per-title prefix domains",
+  "developer": "Valve",
+  "trust": "verified",
+  "category": "Game",
+  "compatibility_tier": "Expected",
+  "runtimes": {
+    "linux": { "source": "flatpak", "ref_or_url": "com.valvesoftware.Steam", "min_ram_mb": 2048, "default_network": "untrusted" },
+    "windows": { "source": "proton", "ref_or_url": "https://cdn.example.org/SteamSetup.exe", "min_ram_mb": 2048, "default_network": "none", "allowed_hosts": ["cdn.example.org"] }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "app_id": "org.mozilla.firefox",
+  "name": "Firefox Browser",
+  "summary": "Web browser (Flatpak default; snapd excluded per D2)",
+  "developer": "Mozilla",
+  "trust": "official",
+  "category": "Network",
+  "compatibility_tier": "Verified",
+  "runtimes": {
+    "linux": { "source": "flatpak", "ref_or_url": "org.mozilla.firefox", "default_network": "web" }
+  }
+}

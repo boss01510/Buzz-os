@@ -1,0 +1,6 @@
+buzz-pkg/buzz usr/bin/
+buzz-pkg/buzzd/*.py usr/lib/buzz/buzzd/
+buzz-pkg/buzzd/ebpf_watchpoint.c usr/lib/buzz/buzzd/
+buzz-pkg/backends/*.py usr/lib/buzz/backends/
+config/systemd/buzzd.service lib/systemd/system/
+config/dbus-1/org.buzzos.pkg.conf usr/share/dbus-1/system.d/

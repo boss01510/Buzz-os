@@ -1,0 +1,10 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: buzz-pkg
+
+Files: *
+Copyright: 2026 Buzz OS Fortress Contributors
+License: MIT
+
+Files: buzz-pkg/buzzd/ebpf_watchpoint.c
+Copyright: 2026 Buzz OS Fortress Contributors
+License: GPL-2.0-only

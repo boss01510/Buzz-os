@@ -1,0 +1,7 @@
+# Upstream Waydroid repository (D5). Suite verified for resolute on 2026-12-17.
+# Key: https://repo.waydro.id/waydroid.gpg (installed to /usr/share/keyrings)
+Types: deb
+URIs: https://repo.waydro.id
+Suites: resolute
+Components: main
+Signed-By: /usr/share/keyrings/waydroid.gpg

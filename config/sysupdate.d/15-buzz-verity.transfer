@@ -1,0 +1,17 @@
+# systemd-sysupdate A/B dm-verity hash transfer (Phase F1 / Rev 5 FD4)
+# Ordering matters: root data (10) -> verity (15) -> UKI entry point (20).
+[Transfer]
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=https://repo.buzz-os.example/images/
+MatchPattern=buzz-verity-@v.erofs.xz
+
+[Target]
+Type=partition
+Path=auto
+MatchPattern=buzz-verity-@v
+MatchPartitionType=root-x86-64-verity
+ReadOnly=yes
+InstancesMax=2

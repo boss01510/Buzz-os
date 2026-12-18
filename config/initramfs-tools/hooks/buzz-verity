@@ -1,0 +1,100 @@
+#!/bin/sh
+set -e
+
+# Initramfs hook to enforce dm-verity on casper's squashfs mount.
+# Patches ${DESTDIR}/scripts/casper in-place and fails the build if the
+# expected upstream anchor line is missing.
+
+PREREQS="casper"
+
+prereqs() {
+    echo "$PREREQS"
+}
+
+case "${1:-}" in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+# shellcheck disable=SC1091
+. /usr/share/initramfs-tools/hook-functions
+
+manual_add_modules dm-verity
+manual_add_modules dm-mod
+manual_add_modules dm-bufio
+manual_add_modules erofs
+manual_add_modules btrfs
+manual_add_modules loop
+manual_add_modules squashfs
+manual_add_modules overlay
+
+# Replace BusyBox mount hardlink from /usr/share/initramfs-tools/hooks/zz-busybox-initramfs
+# with util-linux mount so -o verity.* options are handled via libmount/libcryptsetup.
+rm -f "${DESTDIR}/usr/bin/mount"
+copy_exec /usr/bin/mount /usr/bin
+if [ -x /usr/sbin/veritysetup ]; then
+    copy_exec /usr/sbin/veritysetup /usr/sbin
+elif [ -x /sbin/veritysetup ]; then
+    copy_exec /sbin/veritysetup /usr/sbin
+fi
+
+CASPER_SCRIPT="${DESTDIR}/scripts/casper"
+# shellcheck disable=SC2016,SC2089
+ANCHOR_LINE='                    mount -t "${fstype}" -o ro,noatime "${backdev}" "${croot}${imagename}" || panic "Can not mount $backdev ($image) on ${croot}${imagename}" && rofsstring="${croot}${imagename}=${roopt}:${rofsstring}" && rofslist="${croot}${imagename} ${rofslist}"'
+
+if [ ! -f "${CASPER_SCRIPT}" ]; then
+    echo "[ERROR] buzz-verity: ${CASPER_SCRIPT} not found" >&2
+    exit 1
+fi
+
+if ! grep -qxF "${ANCHOR_LINE}" "${CASPER_SCRIPT}"; then
+    echo "[ERROR] buzz-verity: casper mount anchor line not found in ${CASPER_SCRIPT}" >&2
+    exit 1
+fi
+
+TMP_CASPER="${CASPER_SCRIPT}.buzz-tmp"
+# shellcheck disable=SC2090
+export ANCHOR_LINE
+awk '
+BEGIN {
+    anchor = ENVIRON["ANCHOR_LINE"]
+    replaced = 0
+}
+{
+    if ($0 == anchor) {
+        print "                    buzz_roothash=\"\""
+        print "                    for _buzz_arg in $(cat /proc/cmdline); do"
+        print "                        case \"${_buzz_arg}\" in"
+        print "                            roothash=*) buzz_roothash=\"${_buzz_arg#roothash=}\" ;;"
+        print "                        esac"
+        print "                    done"
+        print "                    if [ -z \"${buzz_roothash}\" ]; then"
+        print "                        panic \"Buzz OS dm-verity requires roothash= kernel parameter\""
+        print "                    fi"
+        print "                    buzz_hashfile=\"${image%.*}.verity\""
+        print "                    if [ ! -f \"${buzz_hashfile}\" ]; then"
+        print "                        panic \"Missing dm-verity hash device file: ${buzz_hashfile}\""
+        print "                    fi"
+        print "                    modprobe -q dm-mod || true"
+        print "                    modprobe -q dm-verity || panic \"Failed to load dm-verity kernel module\""
+        print "                    buzz_hashdev=$(setup_loop \"${buzz_hashfile}\" \"loop\" \"/sys/block/loop*\")"
+        print "                    if [ ! -b \"${buzz_hashdev}\" ]; then"
+        print "                        panic \"Failed to attach loop device for ${buzz_hashfile}\""
+        print "                    fi"
+        print "                    /usr/bin/mount -t \"${fstype}\" -o \"ro,noatime,verity.hashdevice=${buzz_hashdev},verity.roothash=${buzz_roothash},verity.oncorruption=panic\" \"${backdev}\" \"${croot}${imagename}\" || panic \"dm-verity mount failed for $backdev ($image) on ${croot}${imagename}\""
+        print "                    rofsstring=\"${croot}${imagename}=${roopt}:${rofsstring}\""
+        print "                    rofslist=\"${croot}${imagename} ${rofslist}\""
+        replaced = 1
+    } else {
+        print $0
+    }
+}
+END {
+    if (replaced != 1) {
+        exit 1
+    }
+}
+' "${CASPER_SCRIPT}" > "${TMP_CASPER}"
+mv -f "${TMP_CASPER}" "${CASPER_SCRIPT}"

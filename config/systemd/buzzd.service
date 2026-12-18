@@ -1,0 +1,20 @@
+[Unit]
+Description=Buzz OS Fortress Domain & Package Broker (buzzd)
+After=dbus.service nftables.service
+Requires=dbus.service
+
+[Service]
+Type=dbus
+BusName=org.buzzos.pkg
+ExecStart=/usr/bin/python3 -m dbus_service
+Restart=on-failure
+WorkingDirectory=/usr/lib/buzz/buzzd
+MemoryMax=40M
+NoNewPrivileges=yes
+ProtectSystem=strict
+StateDirectory=buzz buzzd
+RuntimeDirectory=buzzd
+ReadWritePaths=/etc/systemd/system
+
+[Install]
+WantedBy=multi-user.target

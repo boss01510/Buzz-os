@@ -1,0 +1,579 @@
+#!/usr/bin/env python3
+"""buzz — Command-line client for buzzd and Fortress domain containment."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent
+for candidate in (ROOT / "buzzd", Path("/usr/lib/buzz/buzzd")):
+    if candidate.is_dir():
+        sys.path.insert(0, str(candidate))
+        break
+for candidate in (ROOT / "backends", Path("/usr/lib/buzz/backends")):
+    if candidate.is_dir():
+        sys.path.insert(0, str(candidate))
+        break
+
+from catalog import LocalCatalogIndex  # noqa: E402
+from compat import build_compat_rows, load_catalog_directory, render_compat_markdown  # noqa: E402
+from containment import (  # noqa: E402
+    BtrfsSubvolumeStore,
+    ContainmentManager,
+    default_host_ops,
+    default_policy_installer,
+)
+from domain_gen import (  # noqa: E402
+    DomainSpec,
+    render_apparmor_profile,
+    render_nftables_ruleset,
+    render_systemd_unit,
+)
+from package_service import (  # noqa: E402
+    build_backends,
+    default_snapshotter,
+    installed_domains,
+    install_app,
+    machine_facts,
+    remove_app,
+)
+from slot_manager import (  # noqa: E402
+    SlotManager,
+    bless_esp_uki,
+    invoke_systemd_bless_boot,
+)
+from state_machine import TransactionEngine, TxState  # noqa: E402
+from store_model import build_store_rows  # noqa: E402
+from users import (  # noqa: E402
+    build_account_lock_command,
+    build_create_user_command,
+    list_desktop_users,
+    run_user_command,
+)
+
+
+def _default_state_root() -> Path:
+    env = os.environ.get("BUZZ_STATE_DIR")
+    if env:
+        return Path(env)
+    if os.geteuid() == 0:
+        return Path("/var/lib/buzz")
+    return Path.home() / ".local" / "state" / "buzz"
+
+
+def _catalog_dir() -> Path | None:
+    env = os.environ.get("BUZZ_CATALOG_DIR")
+    if env:
+        return Path(env)
+    for candidate in (
+        ROOT.parent / "catalog" / "entries",
+        Path("/usr/share/buzz-catalog/entries"),
+    ):
+        if candidate.is_dir():
+            return candidate
+    return None
+
+
+def _load_index() -> LocalCatalogIndex:
+    directory = _catalog_dir()
+    entries = load_catalog_directory(directory) if directory else []
+    return LocalCatalogIndex(entries)
+
+
+_RUNTIME_BY_BACKEND = {
+    "flatpak": "linux",
+    "apt": "linux",
+    "appimage": "linux",
+    "windows": "windows",
+    "android": "android",
+    "vm": "vm",
+}
+
+
+def _installed_records(backends):
+    for name, domain in installed_domains(backends):
+        launch = domain / "launch.json"
+        if launch.is_file():
+            yield name, domain, json.loads(launch.read_text(encoding="utf-8"))
+
+
+def _run_app_command(args, state_root: Path) -> int:
+    if args.action == "info":
+        entry = _load_index().get(args.app_id)
+        print(f"{entry.name} ({entry.app_id})")
+        print(f"  developer: {entry.developer}")
+        print(
+            f"  trust: {entry.trust} | tier: {entry.compatibility_tier} | "
+            f"category: {entry.category}"
+        )
+        print(f"  summary: {entry.summary}")
+        for runtime, artifact in sorted(entry.runtimes.items()):
+            print(
+                f"  runtime {runtime}: {artifact.source} {artifact.ref_or_url} "
+                f"(net={artifact.default_network}, min_ram={artifact.min_ram_mb}MB)"
+            )
+        return 0
+
+    state_root.mkdir(parents=True, exist_ok=True)
+    backends = build_backends(state_root)
+
+    if args.action == "list":
+        print("RUNTIME\tDOMAIN")
+        for name, domain in installed_domains(backends):
+            print(f"{name}\t{domain.name}")
+        return 0
+
+    if args.action == "remove":
+        if remove_app(backends, args.app_id):
+            print(f"removed: {args.app_id}")
+            return 0
+        print(f"not installed: {args.app_id}", file=sys.stderr)
+        return 1
+
+    if args.action == "update":
+        index = _load_index()
+        engine = TransactionEngine(state_root / "journal", state_root / "run.lock")
+        facts = machine_facts(state_root)
+        updated = 0
+        for backend_name, _domain, meta in _installed_records(backends):
+            app_id = meta.get("app_id", "")
+            if not app_id or (args.app_id and app_id != args.app_id):
+                continue
+            runtime = _RUNTIME_BY_BACKEND.get(backend_name)
+            if runtime is None:
+                continue
+            grants = (
+                {"network": meta["network_class"]} if meta.get("network_class") else None
+            )
+            result = install_app(
+                index, backends, engine, app_id, runtime, facts, grants,
+                snapshotter=default_snapshotter(),
+            )
+            if result.state != TxState.DONE:
+                print(
+                    f"[ERROR] update {app_id}: {result.error_code}: {result.error_message}",
+                    file=sys.stderr,
+                )
+                return 1
+            updated += 1
+        if args.app_id and updated == 0:
+            print(f"not installed: {args.app_id}", file=sys.stderr)
+            return 1
+        print(f"updated: {updated} app(s)")
+        return 0
+
+    engine = TransactionEngine(state_root / "journal", state_root / "run.lock")
+    result = install_app(
+        _load_index(),
+        backends,
+        engine,
+        args.app_id,
+        args.runtime,
+        machine_facts(state_root),
+        snapshotter=default_snapshotter(),
+    )
+    if result.state != TxState.DONE:
+        print(f"[ERROR] {result.error_code}: {result.error_message}", file=sys.stderr)
+        return 1
+    print(
+        f"installed: {args.app_id} ({result.runtime}) -> "
+        f"{args.app_id.lower().replace('.', '-')}"
+    )
+    return 0
+
+
+def _path_override(env: str, default: str) -> Path:
+    return Path(os.environ.get(env, default))
+
+
+def _print_slots() -> int:
+    repart_dir = _path_override("BUZZ_REPART_DIR", "/etc/repart.d")
+    print("PART\tTYPE\tLABEL")
+    if repart_dir.is_dir():
+        for path in sorted(repart_dir.glob("*.conf")):
+            values: dict[str, str] = {}
+            for line in path.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if line.startswith(("Type=", "Label=")):
+                    key, _, value = line.partition("=")
+                    values[key] = value
+            print(f"{path.name}\t{values.get('Type', '?')}\t{values.get('Label', '-')}")
+
+    cmdline = _path_override("BUZZ_PROC_CMDLINE", "/proc/cmdline")
+    if cmdline.is_file():
+        match = re.search(r"roothash=([0-9a-f]+)", cmdline.read_text(encoding="utf-8"))
+        if match:
+            print(f"running roothash: {match.group(1)[:16]}...")
+
+    uki_dir = _path_override("BUZZ_UKI_DIR", "/boot/efi/EFI/Linux")
+    if uki_dir.is_dir():
+        for uki in sorted(uki_dir.glob("*.efi")):
+            print(f"UKI\t{uki.name}")
+
+    slot_state = _path_override("BUZZ_SLOT_STATE", "/var/lib/buzz/slots.json")
+    if slot_state.is_file():
+        manager = SlotManager.load(slot_state)
+        print(f"active slot: {manager.active}")
+        for name, slot in sorted(manager.slots.items()):
+            print(
+                f"SLOT {name}\t{slot.state.value}\tv{slot.version or '-'}"
+                f"\ttries={slot.tries_left}"
+            )
+    return 0
+
+
+def _record_boot_result(action: str, slot_name: str | None) -> int:
+    path = _path_override("BUZZ_SLOT_STATE", "/var/lib/buzz/slots.json")
+    if not path.is_file():
+        print(f"[ERROR] No slot state at {path}", file=sys.stderr)
+        return 1
+    manager = SlotManager.load(path)
+    name = slot_name or manager.active
+    if action == "good":
+        manager.confirm_success(name)
+    else:
+        manager.begin_boot(name)
+        manager.report_failure(name)
+    manager.save(path)
+    slot = manager.slots[name]
+    if action == "good":
+        rc = invoke_systemd_bless_boot("good")
+        if rc is None:
+            uki_dir = _path_override("BUZZ_UKI_DIR", "/boot/efi/EFI/Linux")
+            bless_esp_uki(uki_dir, slot.version or None)
+    else:
+        invoke_systemd_bless_boot("bad")
+    print(
+        f"slot {name}: {slot.state.value} "
+        f"(tries={slot.tries_left}, active={manager.active})"
+    )
+    return 0
+
+
+def _print_snapshots() -> int:
+    configs = _path_override("BUZZ_SNAPPER_CONFIGS", "/etc/snapper/configs")
+    if not configs.is_dir():
+        print("no snapper configs")
+        return 0
+    print("CONFIG\tSUBVOLUME")
+    for path in sorted(configs.iterdir()):
+        if not path.is_file():
+            continue
+        subvolume = "?"
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("SUBVOLUME="):
+                subvolume = line.split("=", 1)[1].strip('"')
+                break
+        print(f"{path.name}\t{subvolume}")
+    return 0
+
+
+def _run_sysupdate(args) -> int:
+    cmd = ["systemd-sysupdate"]
+    if args.component:
+        cmd += ["--component", args.component]
+    cmd.append("update")
+    if args.dry_run:
+        print(subprocess.list2cmdline(cmd))
+        return 0
+    return subprocess.run(cmd, check=False).returncode
+
+
+def _run_tpm2_enroll(args) -> int:
+    helper = Path(
+        os.environ.get(
+            "BUZZ_TPM2_HELPER",
+            str(_path_override("BUZZ_LIBEXEC", "/usr/local/libexec") / "buzz-enroll-tpm2"),
+        )
+    )
+    if not helper.is_file():
+        print(f"[ERROR] {helper} not found", file=sys.stderr)
+        return 1
+    cmd = [str(helper)]
+    if args.dry_run:
+        cmd.append("--dry-run")
+    if args.pin:
+        cmd.append("--pin")
+    result = subprocess.run(cmd, check=False, capture_output=True, text=True)
+    sys.stdout.write(result.stdout)
+    sys.stderr.write(result.stderr)
+    return result.returncode
+
+
+def _print_system_status(state_root: Path) -> int:
+    state_root.mkdir(parents=True, exist_ok=True)
+    fstype = subprocess.run(
+        ["stat", "-f", "-c", "%T", str(state_root)],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip() or "unknown"
+    repart_confs = sorted(Path("/etc/repart.d").glob("*.conf")) if Path("/etc/repart.d").is_dir() else []
+    sysupdate_confs = sorted(Path("/etc/sysupdate.d").glob("*.transfer")) if Path("/etc/sysupdate.d").is_dir() else []
+    print(f"state_root: {state_root} (fs={fstype})")
+    print(f"repart_rules: {len(repart_confs)} | sysupdate_transfers: {len(sysupdate_confs)}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="buzz", description="Buzz OS Fortress CLI")
+    sub = parser.add_subparsers(dest="group", required=True)
+
+    sys_p = sub.add_parser("system", help="Inspect Fortress base, storage, and slots")
+    sys_sub = sys_p.add_subparsers(dest="action", required=True)
+    sys_sub.add_parser("status", help="Show Fortress base & storage status")
+    sys_sub.add_parser("slots", help="Show A/B slots, UKIs and the running root hash")
+    sys_sub.add_parser("snapshots", help="Show Snapper volume configs")
+    p_good = sys_sub.add_parser("boot-good", help="Confirm a successful boot of a slot")
+    p_good.add_argument("--slot", default=None)
+    p_bad = sys_sub.add_parser("boot-bad", help="Report a failed boot of a slot")
+    p_bad.add_argument("--slot", default=None)
+    p_sysup = sys_sub.add_parser("update", help="Apply signed A/B base updates")
+    p_sysup.add_argument("--dry-run", action="store_true")
+    p_sysup.add_argument("--component", default=None)
+    p_tpm = sys_sub.add_parser("tpm2-enroll", help="Enroll the state volume in the TPM2")
+    p_tpm.add_argument("--dry-run", action="store_true")
+    p_tpm.add_argument("--pin", action="store_true")
+
+    dom = sub.add_parser("domain", help="Manage Fortress security domains")
+    dom_sub = dom.add_subparsers(dest="action", required=True)
+
+    p_init = dom_sub.add_parser("init", help="Instantiate a domain")
+    p_init.add_argument("name")
+    p_init.add_argument("--world", default="wine", choices=("linux", "wine", "android", "vm"))
+    p_init.add_argument("--network", default="off")
+
+    p_status = dom_sub.add_parser("status", help="Show domain status")
+    p_status.add_argument("name")
+
+    p_freeze = dom_sub.add_parser("freeze", help="Freeze domain (<2 s)")
+    p_freeze.add_argument("name")
+    p_freeze.add_argument("--reason", required=True)
+
+    p_diag = dom_sub.add_parser("diagnose", help="Quarantine and inspect frozen domain diff")
+    p_diag.add_argument("name")
+
+    p_restore = dom_sub.add_parser("restore", help="Rollback domain subvolume to snapshot")
+    p_restore.add_argument("name")
+    p_restore.add_argument("--to", dest="snapshot_id", default=None)
+
+    p_resume = dom_sub.add_parser("resume", help="Verify and resume restored domain")
+    p_resume.add_argument("name")
+    p_resume.add_argument("--quiet", type=int, default=0)
+
+    p_unfreeze = dom_sub.add_parser("unfreeze", help="Unfreeze false alarm without changes")
+    p_unfreeze.add_argument("name")
+
+    dom_sub.add_parser("list", help="List registered domains")
+    p_spawn = dom_sub.add_parser("spawn", help="Spawn a throwaway burner domain")
+    p_spawn.add_argument("--world", default="linux", choices=("linux", "wine", "android"))
+
+    p_destroy = dom_sub.add_parser("destroy", help="Destroy a domain and its policy")
+    p_destroy.add_argument("name")
+
+    p_policy = dom_sub.add_parser("policy", help="Print generated domain policy")
+    p_policy.add_argument("name")
+    p_policy.add_argument("--world", default="linux", choices=("linux", "wine", "android", "vm"))
+    p_policy.add_argument(
+        "--network", default="none", choices=("none", "web", "updates", "desktop")
+    )
+    p_policy.add_argument(
+        "--format", default="unit", choices=("unit", "apparmor", "nft"), dest="policy_format"
+    )
+
+    p_compat = sub.add_parser("compat", help="Generate Application Worlds compatibility matrix")
+    p_compat.add_argument(
+        "--catalog-dir",
+        default=None,
+        help="Path to catalog JSON entries directory",
+    )
+    p_compat.add_argument("--ram", type=int, default=2048, help="Target machine RAM in MB")
+    p_compat.add_argument("--hw-virt", action="store_true", help="Assume VT-x/AMD-V enabled")
+    p_compat.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON")
+
+    usr_p = sub.add_parser("user", help="Manage interactive desktop users & lock screen")
+    usr_sub = usr_p.add_subparsers(dest="action", required=True)
+    usr_sub.add_parser("list", help="List interactive Buzz OS user accounts")
+    p_ucreate = usr_sub.add_parser("create", help="Create a desktop user account")
+    p_ucreate.add_argument("username")
+    p_ucreate.add_argument("--name", default="")
+    p_ucreate.add_argument("--admin", action="store_true")
+    p_ulock = usr_sub.add_parser("lock", help="Lock a user account")
+    p_ulock.add_argument("username")
+    p_uunlock = usr_sub.add_parser("unlock", help="Unlock a user account")
+    p_uunlock.add_argument("username")
+    usr_sub.add_parser("lock-session", help="Engage KDE Plasma lock screen immediately")
+
+    app_p = sub.add_parser("app", help="Install, list, or remove contained applications")
+    app_sub = app_p.add_subparsers(dest="action", required=True)
+    p_install = app_sub.add_parser("install", help="Install a catalog entry into its domain")
+    p_install.add_argument("app_id")
+    p_install.add_argument(
+        "--runtime", default=None, choices=("linux", "windows", "android", "vm")
+    )
+    p_remove = app_sub.add_parser("remove", help="Remove an installed domain app")
+    p_remove.add_argument("app_id")
+    p_update = app_sub.add_parser("update", help="Reinstall installed apps from the catalog")
+    p_update.add_argument("app_id", nargs="?")
+    p_info = app_sub.add_parser("info", help="Show a catalog entry")
+    p_info.add_argument("app_id")
+    app_sub.add_parser("list", help="List installed domain apps")
+
+    store_p = sub.add_parser("store", help="Browse the Buzz Store catalog")
+    store_p.add_argument("--json", action="store_true", dest="as_json")
+    store_p.add_argument("--ram", type=int, default=2048, help="Target machine RAM in MB")
+    store_p.add_argument("--hw-virt", action="store_true")
+
+    args = parser.parse_args(argv)
+    state_root = _default_state_root()
+
+    if args.group == "store":
+        directory = _catalog_dir()
+        entries = load_catalog_directory(directory) if directory else []
+        installed: set[str] = set()
+        apps_root = state_root / "apps"
+        if apps_root.is_dir():
+            installed = {
+                path.name
+                for path in apps_root.rglob("*")
+                if path.is_dir() and (path / "installed.artifact").exists()
+            }
+        rows = build_store_rows(entries, installed, ram_mb=args.ram, hw_virt=args.hw_virt)
+        if args.as_json:
+            print(json.dumps(rows, indent=2))
+        else:
+            print("APP\tRUNTIME\tTRUST\tTIER\tNET\tINSTALLED")
+            for row in rows:
+                print(
+                    f"{row['name']}\t{row['runtime']}\t{row['trustTier']}\t"
+                    f"{row['compatTier']}\t{row['netDefault']}\t"
+                    f"{'yes' if row['installed'] else 'no'}"
+                )
+        return 0
+
+    if args.group == "app":
+        return _run_app_command(args, state_root)
+
+    if args.group == "user":
+        if args.action == "list":
+            users = list_desktop_users()
+            print("USER\tUID\tROLE\tSTATUS\tNAME")
+            for u in users:
+                st = "locked" if u.locked else "active"
+                print(f"{u.username}\t{u.uid}\t{u.role}\t{st}\t{u.full_name}")
+            return 0
+        if args.action == "create":
+            run_user_command(build_create_user_command(args.username, args.name, admin=args.admin))
+            print(f"user created: {args.username} ({'admin' if args.admin else 'standard'})")
+            return 0
+        if args.action == "lock":
+            run_user_command(build_account_lock_command(args.username, True))
+            print(f"user locked: {args.username}")
+            return 0
+        if args.action == "unlock":
+            run_user_command(build_account_lock_command(args.username, False))
+            print(f"user unlocked: {args.username}")
+            return 0
+        if args.action == "lock-session":
+            run_user_command(["loginctl", "lock-session"])
+            return 0
+
+    if args.group == "compat":
+        import json as _json
+
+        default_dirs = [ROOT.parent / "catalog" / "entries", Path("/usr/share/buzz-catalog/entries")]
+        cat_dir = Path(args.catalog_dir) if args.catalog_dir else next((d for d in default_dirs if d.is_dir()), default_dirs[0])
+        entries = load_catalog_directory(cat_dir) if cat_dir.is_dir() else []
+        rows = build_compat_rows(entries, ram_mb=args.ram, hw_virt=args.hw_virt)
+        if args.as_json:
+            print(_json.dumps(rows, indent=2))
+        else:
+            print(render_compat_markdown(rows, ram_mb=args.ram, hw_virt=args.hw_virt), end="")
+        return 0
+
+    if args.group == "system":
+        if args.action == "status":
+            return _print_system_status(state_root)
+        if args.action == "slots":
+            return _print_slots()
+        if args.action == "snapshots":
+            return _print_snapshots()
+        if args.action == "boot-good":
+            return _record_boot_result("good", args.slot)
+        if args.action == "boot-bad":
+            return _record_boot_result("bad", args.slot)
+        if args.action == "update":
+            return _run_sysupdate(args)
+        if args.action == "tpm2-enroll":
+            return _run_tpm2_enroll(args)
+
+    mgr = ContainmentManager(
+        state_root,
+        store=BtrfsSubvolumeStore(state_root / "storage"),
+        host_ops=default_host_ops(),
+        policy=default_policy_installer(),
+    )
+
+    if args.group == "domain":
+        if args.action == "init":
+            rec = mgr.register_domain(args.name, args.world, args.network)
+            print(f"{rec.name} initialized ({rec.world}, snap {rec.latest_snapshot})")
+        elif args.action == "status":
+            rec = mgr.status(args.name)
+            print("DOMAIN\tSTATE\tNET\tSNAPSHOT\tLAST CHANGE")
+            print(
+                f"{rec.name}\t{rec.state.value}\t{rec.network}\t"
+                f"{rec.latest_snapshot}\t{rec.last_change}"
+            )
+        elif args.action == "list":
+            print("DOMAIN\tWORLD\tSTATE\tNET")
+            for rec in mgr.list_domains():
+                print(f"{rec.name}\t{rec.world}\t{rec.state.value}\t{rec.network}")
+        elif args.action == "freeze":
+            rec, ms = mgr.freeze(args.name, args.reason)
+            print(
+                f"{rec.name} frozen ({ms:.1f} ms): stopped, network cut, "
+                f"devices revoked [{args.reason}]"
+            )
+        elif args.action == "diagnose":
+            diff = mgr.diagnose(args.name)
+            print(f"{diff.total_changed} files changed since snapshot {diff.snapshot_id}")
+            print(f"quarantine copy: {diff.quarantine_path}")
+            if diff.created_executables:
+                print(f"flagged executables: {', '.join(diff.created_executables)}")
+        elif args.action == "restore":
+            rec = mgr.restore(args.name, args.snapshot_id)
+            print(f"restored: {rec.name} -> {rec.last_change}")
+        elif args.action == "resume":
+            rec = mgr.resume(args.name, quiet_seconds=args.quiet)
+            print(f"{rec.name} running: signatures verified, {args.quiet} s quiet")
+        elif args.action == "unfreeze":
+            rec = mgr.unfreeze_false_alarm(args.name)
+            print(f"{rec.name} unfrozen (false alarm; zero files modified)")
+        elif args.action == "spawn":
+            rec = mgr.spawn_burner(args.world)
+            print(f"burner domain spawned: {rec.name} (offline, ephemeral)")
+        elif args.action == "destroy":
+            mgr.destroy_domain(args.name)
+            print(f"{args.name} destroyed")
+        elif args.action == "policy":
+            spec = DomainSpec(
+                name=args.name, world=args.world, network_class=args.network
+            )
+            if args.policy_format == "apparmor":
+                print(render_apparmor_profile(spec), end="")
+            elif args.policy_format == "nft":
+                print(render_nftables_ruleset([spec]), end="")
+            else:
+                print(render_systemd_unit(spec), end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

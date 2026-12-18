@@ -1,0 +1,5 @@
+buzz-os-installer-settings (26.04.0-1) resolute; urgency=medium
+
+  * Calamares Fortress LUKS2 + A/B EROFS dm-verity + Btrfs subvolume installer configs.
+
+ -- Buzz OS Project <maintainers@buzz-os.example>  Wed, 16 Dec 2026 00:00:00 +0000

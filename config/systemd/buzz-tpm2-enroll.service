@@ -1,0 +1,23 @@
+[Unit]
+Description=Enroll the Buzz OS state volume in the local TPM2 (first boot)
+ConditionPathExists=/sys/class/tpm/tpm0
+ConditionPathExists=/dev/disk/by-partlabel/buzz-state
+ConditionPathExists=!/var/lib/buzz/.tpm2-enrolled
+After=local-fs.target
+Before=display-manager.service
+Conflicts=shutdown.target
+DefaultDependencies=yes
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/buzz-enroll-tpm2 --device /dev/disk/by-partlabel/buzz-state
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

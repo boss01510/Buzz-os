@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Labwc (Fallback)
+Comment=Minimal Wayland session used if Plasma misses the 2 GB memory gate
+Exec=labwc
+TryExec=labwc
+Type=Application
+DesktopNames=labwc

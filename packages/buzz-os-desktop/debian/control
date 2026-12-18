@@ -1,0 +1,12 @@
+Source: buzz-os-desktop
+Section: metapackages
+Priority: optional
+Maintainer: Buzz OS Project <maintainers@buzz-os.example>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+
+Package: buzz-os-desktop
+Architecture: all
+Depends: buzz-os-branding, buzz-os-desktop-settings, buzz-os-keyring, buzz-pkg, buzz-store, buzz-welcome, buzz-os-runtime-setup, ${misc:Depends}
+Description: Meta-package pinning the Buzz OS Fortress Edition desktop set
+ Pulls branding, desktop hardening, keyring, buzz-pkg, store, welcome, and runtime wrappers.

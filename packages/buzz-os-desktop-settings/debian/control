@@ -1,0 +1,12 @@
+Source: buzz-os-desktop-settings
+Section: misc
+Priority: optional
+Maintainer: Buzz OS Project <maintainers@buzz-os.example>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+
+Package: buzz-os-desktop-settings
+Architecture: all
+Depends: buzz-os-branding, systemd, network-manager, ${misc:Depends}
+Description: Feather Plasma Wayland defaults, sysctl hardening, and NetworkManager policy
+ Applies 2 GB Feather RAM defaults, MAC randomization, and Fortress kernel hardening.

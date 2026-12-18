@@ -1,0 +1,11 @@
+[Unit]
+Description=Confirm a successful Buzz OS boot to the slot manager
+ConditionPathExists=/var/lib/buzz/slots.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/buzz system boot-good
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

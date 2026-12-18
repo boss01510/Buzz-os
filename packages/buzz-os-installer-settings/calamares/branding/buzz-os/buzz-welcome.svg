@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" width="600" height="210">
+  <defs>
+    <linearGradient id="card" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1D2026"/>
+      <stop offset="100%" stop-color="#262A32"/>
+    </linearGradient>
+    <radialGradient id="amberGlow" cx="20%" cy="50%" r="45%">
+      <stop offset="0%" stop-color="#FFB300" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFB300" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="4" y="4" width="592" height="202" rx="18" fill="url(#card)" stroke="#353B46" stroke-width="2"/>
+  <rect x="4" y="4" width="592" height="202" rx="18" fill="url(#amberGlow)"/>
+  <g transform="translate(102 105)" fill="none">
+    <polygon points="0,-56 48,-28 48,28 0,56 -48,28 -48,-28" stroke="#FFB300" stroke-width="5"/>
+    <polygon points="0,-38 33,-19 33,19 0,38 -33,19 -33,-19" stroke="#9A9994" stroke-width="2.5"/>
+    <circle cx="0" cy="0" r="10" fill="#FFB300"/>
+  </g>
+  <text x="182" y="76" fill="#E8E6E1" font-family="sans-serif" font-size="25" font-weight="bold">Buzz OS Fortress Edition</text>
+  <text x="182" y="106" fill="#9A9994" font-family="sans-serif" font-size="14">Verified Base  •  Isolated Domains  •  Instant Recovery</text>
+  <rect x="182" y="128" width="122" height="30" rx="15" fill="#FFB300"/>
+  <text x="243" y="148" text-anchor="middle" fill="#14161B" font-family="sans-serif" font-size="12" font-weight="bold">Ubuntu 26.04 LTS</text>
+  <rect x="314" y="128" width="136" height="30" rx="15" fill="#14161B" stroke="#3A404D" stroke-width="1.5"/>
+  <text x="382" y="148" text-anchor="middle" fill="#E8E6E1" font-family="sans-serif" font-size="12" font-weight="bold">Plasma 6.6 Wayland</text>
+  <rect x="460" y="128" width="110" height="30" rx="15" fill="#14161B" stroke="#3A404D" stroke-width="1.5"/>
+  <text x="515" y="148" text-anchor="middle" fill="#81C995" font-family="sans-serif" font-size="12" font-weight="bold">LUKS2 + Btrfs</text>
+</svg>

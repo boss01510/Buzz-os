@@ -1,0 +1,113 @@
+#!/bin/sh
+set -e
+
+PREREQS=""
+prereqs() {
+    echo "$PREREQS"
+}
+case "${1:-}" in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+# shellcheck disable=SC1091
+. /scripts/functions
+
+is_casper=0
+roothash=""
+data_spec=""
+hash_spec=""
+verity_opts=""
+
+# shellcheck disable=SC2013
+for arg in $(cat /proc/cmdline); do
+    case "${arg}" in
+        boot=casper)
+            is_casper=1
+            ;;
+        roothash=*)
+            roothash="${arg#roothash=}"
+            ;;
+        systemd.verity_root_data=*)
+            data_spec="${arg#systemd.verity_root_data=}"
+            ;;
+        systemd.verity_root_hash=*)
+            hash_spec="${arg#systemd.verity_root_hash=}"
+            ;;
+        systemd.verity_root_options=*)
+            verity_opts="${arg#systemd.verity_root_options=}"
+            ;;
+    esac
+done
+
+# Live ISO boots through casper (handled by buzz-verity's casper hook).
+[ "${is_casper}" -eq 1 ] && exit 0
+[ -n "${data_spec}" ] || exit 0
+
+if [ -z "${roothash}" ] || [ -z "${hash_spec}" ]; then
+    panic "Buzz OS installed dm-verity requires roothash= and systemd.verity_root_hash="
+fi
+
+modprobe -q dm-mod || true
+modprobe -q dm-verity || panic "Failed to load dm-verity kernel module"
+modprobe -q erofs || panic "Failed to load erofs kernel module"
+modprobe -q btrfs || true
+
+resolve_partspec() {
+    spec="$1"
+    case "${spec}" in
+        PARTLABEL=*)
+            echo "/dev/disk/by-partlabel/${spec#PARTLABEL=}"
+            ;;
+        PARTUUID=*)
+            echo "/dev/disk/by-partuuid/${spec#PARTUUID=}"
+            ;;
+        UUID=*)
+            echo "/dev/disk/by-uuid/${spec#UUID=}"
+            ;;
+        *)
+            echo "${spec}"
+            ;;
+    esac
+}
+
+data_dev="$(resolve_partspec "${data_spec}")"
+hash_dev="$(resolve_partspec "${hash_spec}")"
+
+udevadm trigger --subsystem-match=block >/dev/null 2>&1 || true
+i=0
+while [ "${i}" -lt 30 ]; do
+    if [ -b "${data_dev}" ] && [ -b "${hash_dev}" ]; then
+        break
+    fi
+    udevadm settle --timeout=1 >/dev/null 2>&1 || true
+    sleep 0.5
+    i=$((i + 1))
+done
+
+if [ ! -b "${data_dev}" ] || [ ! -b "${hash_dev}" ]; then
+    panic "dm-verity partitions not found: data=${data_dev} hash=${hash_dev}"
+fi
+
+extra_flags=""
+case ",${verity_opts}," in
+    *,panic-on-corruption,*)
+        extra_flags="--panic-on-corruption"
+        ;;
+esac
+
+if [ ! -x /usr/sbin/veritysetup ] && [ ! -x /sbin/veritysetup ]; then
+    panic "veritysetup missing from initramfs"
+fi
+
+# shellcheck disable=SC2086
+veritysetup open ${extra_flags} "${data_dev}" root "${hash_dev}" "${roothash}" \
+    || panic "dm-verity verification failed for ${data_dev}"
+
+cat >> /conf/param.conf <<'EOF'
+ROOT=/dev/mapper/root
+ROOTFSTYPE=erofs
+readonly=y
+EOF

@@ -1,0 +1,31 @@
+#include <tunables/global>
+
+# Confines the single setuid bubblewrap helper used by the Wine/AppImage
+# sandboxes. Broad enough for namespace setup and bind mounts, but cannot
+# read the user's home or other domains' writable state.
+profile bwrap-buzz /usr/bin/bwrap flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+  #include <abstractions/nameservice>
+
+  userns,
+  mount,
+  umount,
+  pivot_root,
+  ptrace,
+  signal (send, receive),
+  file,
+  network,
+  capability,
+  unix (connect, send, receive),
+  dbus send,
+
+  /dev/** rw,
+  /proc/** r,
+  /sys/** r,
+  /tmp/** rw,
+  /run/user/** rw,
+  /var/lib/buzz/domains/** rwklix,
+
+  deny /home/** rwklx,
+  deny /root/** rwklx,
+}

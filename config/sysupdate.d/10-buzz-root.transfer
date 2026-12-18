@@ -1,0 +1,19 @@
+# systemd-sysupdate A/B Root Slot Transfer (Phase F1 / Rev 5 FD4)
+[Transfer]
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=https://repo.buzz-os.example/images/
+MatchPattern=buzz-root-@v.erofs.xz
+
+[Target]
+Type=partition
+# For Type=partition, Path= must name the whole disk (or "auto", the disk that
+# backs the running root). /dev/gpt-auto-root is a partition node and is invalid
+# here; "auto" lets sysupdate pick free slots of the matching type.
+Path=auto
+MatchPattern=buzz-root-@v
+MatchPartitionType=root
+ReadOnly=yes
+InstancesMax=2

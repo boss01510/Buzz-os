@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Buzz OS Welcome & Runtime Setup
+Comment=Verify hardware virtualization, TPM2, privacy defaults, and app runtimes
+Exec=/usr/bin/buzz-welcome
+Terminal=true
+Categories=System;Settings;
+OnlyShowIn=KDE;

@@ -1,0 +1,5 @@
+buzz-os-keyring (26.04.0-1) resolute; urgency=medium
+
+  * Initial Buzz OS public trust anchor package.
+
+ -- Buzz OS Project <maintainers@buzz-os.example>  Wed, 16 Dec 2026 00:00:00 +0000

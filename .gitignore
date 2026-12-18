@@ -1,0 +1,22 @@
+# Build artifacts
+build/
+*.iso
+*.iso.sha256
+*.qcow2
+*.raw
+*.img
+*.log
+branding/generated/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Secrets and signing material (public keys belong under catalog/keys/)
+.env
+*.key
+*.pem
+*.der
+secrets/

@@ -1,0 +1,3 @@
+buzz-pkg/store-gui/* usr/lib/buzz/store-gui/
+buzz-pkg/plasmoids/* usr/share/plasma/plasmoids/
+buzz-store.desktop usr/share/applications/

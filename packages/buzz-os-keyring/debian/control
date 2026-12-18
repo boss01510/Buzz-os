@@ -1,0 +1,12 @@
+Source: buzz-os-keyring
+Section: misc
+Priority: optional
+Maintainer: Buzz OS Project <maintainers@buzz-os.example>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+
+Package: buzz-os-keyring
+Architecture: all
+Depends: apt, ca-certificates, ${misc:Depends}
+Description: Buzz OS TUF catalog and APT archive public trust anchors
+ Installs public TUF keys and APT keyring configuration (never ships private keys).

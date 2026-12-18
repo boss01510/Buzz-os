@@ -1,0 +1,3 @@
+config/sysctl/90-buzz-hardening.conf etc/sysctl.d/
+config/NetworkManager/*.conf etc/NetworkManager/conf.d/
+config/wayland-sessions/* usr/share/wayland-sessions/

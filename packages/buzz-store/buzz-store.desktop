@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Buzz Store
+Comment=Fortress local-first isolated domain application store
+Exec=/usr/bin/python3 /usr/lib/buzz/store-gui/store_dbus_bridge.py
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;Qt;KDE;

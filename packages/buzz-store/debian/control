@@ -1,0 +1,12 @@
+Source: buzz-store
+Section: admin
+Priority: optional
+Maintainer: Buzz OS Project <maintainers@buzz-os.example>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+
+Package: buzz-store
+Architecture: all
+Depends: buzz-pkg, python3-gi, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-org-kde-kirigami, ${misc:Depends}
+Description: Kirigami/QML Store and Quarantine UX bound to buzzd D-Bus
+ Provides BuzzStore.qml, FortressHudPill.qml, QuarantineDiffDialog.qml, and D-Bus Qt bridge.

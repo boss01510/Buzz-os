@@ -1,0 +1,5 @@
+buzz-os-livecfg (26.04.0-1) resolute; urgency=medium
+
+  * Fail-closed dm-verity initramfs hooks for casper live ISO and installed A/B EROFS roots.
+
+ -- Buzz OS Project <maintainers@buzz-os.example>  Wed, 16 Dec 2026 00:00:00 +0000

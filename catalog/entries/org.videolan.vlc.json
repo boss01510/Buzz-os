@@ -1,0 +1,14 @@
+{
+  "app_id": "org.videolan.vlc",
+  "name": "VLC media player",
+  "summary": "Plays most audio and video files",
+  "developer": "VideoLAN",
+  "trust": "verified",
+  "category": "AudioVideo",
+  "compatibility_tier": "Verified",
+  "runtimes": {
+    "linux": { "source": "flatpak", "ref_or_url": "org.videolan.VLC", "default_network": "none" },
+    "windows": { "source": "installer", "ref_or_url": "https://example.org/vlc.exe", "default_network": "none", "allowed_hosts": ["example.org"] },
+    "android": { "source": "fdroid", "ref_or_url": "org.videolan.vlc", "default_network": "none" }
+  }
+}

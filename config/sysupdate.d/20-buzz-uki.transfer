@@ -1,0 +1,18 @@
+# systemd-sysupdate A/B Unified Kernel Image Transfer (Phase F1 / Rev 5)
+[Transfer]
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=https://repo.buzz-os.example/images/
+MatchPattern=buzz-uki-@v.efi
+
+[Target]
+Type=regular-file
+Path=/EFI/Linux
+PathRelativeTo=boot
+MatchPattern=buzz-uki-@v+@l-@d.efi
+Mode=0644
+TriesLeft=3
+TriesDone=0
+InstancesMax=2

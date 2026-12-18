@@ -1,0 +1,2 @@
+catalog/keys/* usr/share/buzz/catalog/keys/
+config/apt/* etc/apt/apt.conf.d/

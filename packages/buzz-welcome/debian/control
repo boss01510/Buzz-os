@@ -1,0 +1,12 @@
+Source: buzz-welcome
+Section: misc
+Priority: optional
+Maintainer: Buzz OS Project <maintainers@buzz-os.example>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+
+Package: buzz-welcome
+Architecture: all
+Depends: python3, ${misc:Depends}
+Description: First-run hardware, runtime, and privacy readiness utility for Buzz OS
+ Checks KVM, TPM2, binder_linux, and offline-first defaults after installation.

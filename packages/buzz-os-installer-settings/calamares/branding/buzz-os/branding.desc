@@ -1,0 +1,38 @@
+---
+componentName:   buzz-os
+
+welcomeStyleCalamares:   false
+welcomeExpandingLogo:   false
+windowExpanding:        normal
+windowSize:             960px,620px
+windowPlacement:        center
+
+sidebar:                widget
+navigation:             widget
+
+strings:
+    productName:         Buzz OS Fortress Edition
+    shortProductName:    Buzz OS
+    version:             26.04 LTS
+    shortVersion:        26.04
+    versionedName:       Buzz OS 26.04 Fortress Edition
+    shortVersionedName:  Buzz OS 26.04
+    bootloaderEntryName: Buzz OS
+    productUrl:          https://buzzos.invalid
+    supportUrl:          ""
+    knownIssuesUrl:      ""
+    releaseNotesUrl:     ""
+
+images:
+    productIcon:         "buzz-logo.svg"
+    productLogo:         "buzz-logo.svg"
+    productWelcome:      "buzz-welcome.svg"
+
+style:
+    SidebarBackground:        "#1D2026"
+    SidebarText:              "#E8E6E1"
+    SidebarTextCurrent:       "#14161B"
+    SidebarBackgroundCurrent: "#FFB300"
+
+slideshow:               "show.qml"
+slideshowAPI:            2

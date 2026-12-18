@@ -1,0 +1,12 @@
+Source: buzz-os-installer-settings
+Section: admin
+Priority: optional
+Maintainer: Buzz OS Project <maintainers@buzz-os.example>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+
+Package: buzz-os-installer-settings
+Architecture: all
+Depends: calamares, cryptsetup, btrfs-progs, snapper, ${misc:Depends}
+Description: Calamares Fortress partitioning, Btrfs subvolume, and LUKS2 settings
+ Installs Calamares configs and buzz-calamares-fortress finalizer for Buzz OS.

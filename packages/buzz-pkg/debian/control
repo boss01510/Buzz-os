@@ -1,0 +1,12 @@
+Source: buzz-pkg
+Section: admin
+Priority: optional
+Maintainer: Buzz OS Project <maintainers@buzz-os.example>
+Build-Depends: debhelper-compat (= 13), python3
+Standards-Version: 4.6.2
+
+Package: buzz-pkg
+Architecture: amd64
+Depends: python3, nftables, btrfs-progs, snapper, bubblewrap, polkitd, ${misc:Depends}
+Description: Fortress domain broker, containment engine, and unified package frontend
+ Manages isolated application domains, TUF catalog verification, and <2s domain freeze.

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Buzz OS Catalog Entry",
+  "type": "object",
+  "required": ["app_id", "name", "summary", "developer", "trust", "compatibility_tier", "runtimes"],
+  "properties": {
+    "app_id": { "type": "string", "pattern": "^[a-zA-Z0-9._-]+$" },
+    "name": { "type": "string", "minLength": 1 },
+    "summary": { "type": "string" },
+    "developer": { "type": "string" },
+    "trust": { "enum": ["official", "verified", "community"] },
+    "compatibility_tier": { "enum": ["Verified", "Expected", "Limited", "Unsupported"] },
+    "runtimes": { "type": "object", "minProperties": 1 }
+  }
+}

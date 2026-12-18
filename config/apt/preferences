@@ -1,0 +1,9 @@
+# Origin pin: Buzz repository packages (+buzz1) sort above Ubuntu upstream
+Package: *
+Pin: release o=BuzzOS
+Pin-Priority: 1001
+
+# Decision D2: Block snapd from being installed via dependencies
+Package: snapd
+Pin: release *
+Pin-Priority: -1

@@ -1,0 +1,12 @@
+Source: buzz-os-livecfg
+Section: misc
+Priority: optional
+Maintainer: Buzz OS Project <maintainers@buzz-os.example>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+
+Package: buzz-os-livecfg
+Architecture: all
+Depends: initramfs-tools, cryptsetup, ${misc:Depends}
+Description: Live ISO dm-verity casper and A/B verity root initramfs hooks
+ Enforces dm-verity panic-on-corruption in live casper and installed UKI boots.

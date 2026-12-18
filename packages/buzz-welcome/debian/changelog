@@ -1,0 +1,5 @@
+buzz-welcome (26.04.0-1) resolute; urgency=medium
+
+  * First-run hardware and runtime readiness utility.
+
+ -- Buzz OS Project <maintainers@buzz-os.example>  Wed, 16 Dec 2026 00:00:00 +0000

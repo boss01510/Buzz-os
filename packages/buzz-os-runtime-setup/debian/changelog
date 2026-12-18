@@ -1,0 +1,5 @@
+buzz-os-runtime-setup (26.04.0-1) resolute; urgency=medium
+
+  * Wine/bwrap offline wrapper, Waydroid F-Droid setup, and Windows VM TPM/VirtIO launcher.
+
+ -- Buzz OS Project <maintainers@buzz-os.example>  Wed, 16 Dec 2026 00:00:00 +0000

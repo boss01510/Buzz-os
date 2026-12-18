@@ -1,0 +1,27 @@
+# Self-hosted KVM CI Workflow for Buzz OS Fortress (Phase F8 / L0-L5 + Drills)
+name: buzz-os-fortress-ci
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 2 * * *"
+
+jobs:
+  l0-static-and-l5-fault:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make release-gate
+
+  nightly-kvm-gates:
+    if: github.event_name == 'schedule'
+    runs-on: [self-hosted, linux, kvm]
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/check-host.sh
+      - run: make container
+      - run: |
+          podman run --rm -e BUZZ_WORK_DIR=/tmp/buzz-work -v "$PWD:/workspace" buzz-os-builder bash -c \
+            '/workspace/scripts/01-bootstrap.sh && /workspace/scripts/02-customize.sh && /workspace/scripts/audit-privilege-surface.sh /tmp/buzz-work/rootfs && /workspace/scripts/03-build-iso.sh && /workspace/scripts/verify-reproducible.sh'
+      - run: ./scripts/run-qemu.sh --ram 2048 --secure-boot --drill

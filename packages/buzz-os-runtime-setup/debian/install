@@ -1,0 +1,2 @@
+runtimes/*.sh usr/local/libexec/buzz-runtimes/
+config/apparmor/bwrap-buzz etc/apparmor.d/
