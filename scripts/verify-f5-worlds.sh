@@ -146,7 +146,8 @@ run_guest(
     timeout=20.0,
 )
 wine_cmd = (
-    "su - buzztest -c '"
+    "mkdir -p /run/user/1000 && chown buzztest:buzztest /run/user/1000 && chmod 700 /run/user/1000; "
+    "su - buzztest -c 'export HOME=/home/buzztest XDG_RUNTIME_DIR=/run/user/1000; "
     "rm -f /tmp/.X99-lock; "
     "Xvfb :99 -screen 0 1280x720x24 >/tmp/xvfb.log 2>&1 & "
     "XPID=$!; sleep 2; "
